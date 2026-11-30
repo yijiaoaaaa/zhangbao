@@ -103,10 +103,34 @@ function normalize(raw){
   return ALIAS[s] || s;
 }
 
+function splitGlued(name){
+  if (ROSTER.includes(name)) return [name];
+  const n = name.length;
+  if (n < 4) return [name];
+  const memo = new Map();
+  function dfs(i){
+    if (i === n) return [];
+    if (memo.has(i)) return memo.get(i);
+    memo.set(i, null);
+    for (let len = 2; len <= 4 && i + len <= n; len++){
+      const piece = name.slice(i, i + len);
+      if (ROSTER.includes(piece)){
+        const rest = dfs(i + len);
+        if (rest){ const r = [piece, ...rest]; memo.set(i, r); return r; }
+      }
+    }
+    return null;
+  }
+  return dfs(0) || [name];
+}
+
 function parse(text){
-  return text.split(/[\n\r\t,，、;；|]+|\s{2,}/)
-             .map(t=>normalize(t))
-             .filter(t=>t && t.length<=6);
+  const chunks = text.split(/[\n\r\t,，、;；|]+|\s{2,}/)
+                     .map(t=>normalize(t))
+                     .filter(t=>t && t.length<=12);
+  const out = [];
+  chunks.forEach(c=>splitGlued(c).forEach(x=>out.push(x)));
+  return out;
 }
 
 function render(){
