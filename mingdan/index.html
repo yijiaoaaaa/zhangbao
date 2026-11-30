@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2026 级薛暮桥班 · 名单核对</title>
+<style>
+  :root{
+    --bg:#f4f6fa; --card:#fff; --ink:#16233a; --muted:#6b7a90;
+    --line:#e2e8f1; --brand:#1b4c8f; --ok:#1a7f5a; --warn:#b3541e;
+    --chip:#eef3fb;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+       font:16px/1.6 -apple-system,"Segoe UI",-apple-system,"Microsoft YaHei",sans-serif;}
+  .wrap{max-width:1000px;margin:0 auto;padding:22px 16px 60px}
+  header{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+  h1{font-size:22px;margin:0;letter-spacing:.5px}
+  .sub{color:var(--muted);font-size:13px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+  @media(max-width:760px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+  .card h2{font-size:15px;margin:0 0 10px;color:var(--muted);font-weight:600;letter-spacing:.4px}
+  textarea{width:100%;min-height:210px;border:1px solid var(--line);border-radius:10px;
+           padding:12px;font:15px/1.7 inherit;color:var(--ink);resize:vertical;outline:none;background:#fbfdff}
+  textarea:focus{border-color:#9dbbe6;box-shadow:0 0 0 3px #e6eefb}
+  .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
+  button{border:1px solid var(--line);background:#fff;color:var(--ink);padding:8px 14px;border-radius:9px;
+         font:inherit;font-size:14px;cursor:pointer;transition:.15s}
+  button:hover{border-color:#c3d4ea;background:#f7faff}
+  button.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+  button.primary:hover{background:#16406f}
+  .stats{display:flex;gap:8px;flex-wrap:wrap;margin:2px 0 12px}
+  .pill{background:var(--chip);border-radius:999px;padding:5px 12px;font-size:13px;color:#2a4470}
+  .pill b{font-size:15px}
+  .pill.ok{background:#e8f6ef;color:#14664a}
+  .pill.warn{background:#fdf1e7;color:#8a3f13}
+  ul.names{list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:8px}
+  ul.names li{background:#fff;border:1px solid var(--line);border-radius:9px;padding:7px 12px;font-size:15px}
+  ul.names.present li{background:#eef7f2;border-color:#cfe8dc;color:#14664a}
+  ul.names.missing li{background:#fdf1e7;border-color:#f2d8c3;color:#8a3f13;cursor:pointer}
+  ul.names.missing li:hover{filter:brightness(.97)}
+  .roster{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+  .roster span{font-size:13px;color:#3c5170;background:#f1f5fb;border-radius:7px;padding:3px 9px}
+  .roster span.got{background:#e8f6ef;color:#14664a}
+  .hint{font-size:13px;color:var(--muted);margin-top:8px}
+  .toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);background:#16233a;color:#fff;
+         padding:10px 18px;border-radius:10px;font-size:14px;opacity:0;pointer-events:none;transition:.25s}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  .unknown{color:var(--warn);font-size:14px;margin-top:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>2026 级薛暮桥班 · 名单核对</h1>
+    <span class="sub">粘贴名字，看看还差谁</span>
+  </header>
+
+  <div class="grid">
+    <section class="card">
+      <h2>① 粘贴收到的名字</h2>
+      <textarea id="input" placeholder="一行一个，也可以顿号、逗号、空格隔开&#10;例如：&#10;张亦巍&#10;马高瑞&#10;范芮颖"></textarea>
+      <div class="row">
+        <button class="primary" id="btnCheck">核对</button>
+        <button id="btnClear">清空</button>
+        <button id="btnSample">示例</button>
+      </div>
+      <div class="hint">支持从 Excel、微信、群接龙直接粘贴；会自动去掉序号、空格和顿号。</div>
+    </section>
+
+    <section class="card">
+      <h2>② 结果</h2>
+      <div class="stats">
+        <span class="pill">名单 <b>22</b> 人</span>
+        <span class="pill ok">已到 <b id="nGot">0</b></span>
+        <span class="pill warn">还差 <b id="nMiss">22</b></span>
+      </div>
+      <h2 style="margin-top:14px">还差这几位</h2>
+      <ul class="names missing" id="missList"></ul>
+      <div class="row">
+        <button class="primary" id="btnCopy">复制缺失名单</button>
+        <button id="btnCopyAll">复制已到名单</button>
+      </div>
+      <div class="unknown" id="unknown"></div>
+      <h2 style="margin-top:18px">完整名单</h2>
+      <div class="roster" id="roster"></div>
+    </section>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const ROSTER = ["曹曦文","陈玥如","崔家正","季明轩","姜智涵","李梦喆","刘晨宇","马高瑞","史展铨","魏宇轩",
+                "萧士雄","张若齐","张亦巍","范芮颖","何思远","区睿文","田羽涵","王程可","王俊一","战果硕",
+                "张语函","朱陈熙妍"];
+const ALIAS = {"史晨铨":"史展铨","梁雨熹":"梁雨嘉"};
+const $ = id => document.getElementById(id);
+
+function normalize(raw){
+  let s = raw.replace(/[\u3000\s]+/g,"").replace(/[。.""、,，;；:：]/g,"");
+  s = s.replace(/^\d+[.、)]?/,"");
+  return ALIAS[s] || s;
+}
+
+function parse(text){
+  return text.split(/[\n\r\t,，、;；|]+|\s{2,}/)
+             .map(t=>normalize(t))
+             .filter(t=>t && t.length<=6);
+}
+
+function render(){
+  const got = new Set(parse($("input").value));
+  const present = ROSTER.filter(n=>got.has(n));
+  const missing = ROSTER.filter(n=>!got.has(n));
+  const unknown = [...got].filter(n=>!ROSTER.includes(n));
+
+  $("nGot").textContent = present.length;
+  $("nMiss").textContent = missing.length;
+
+  $("missList").innerHTML = missing.map(n=>`<li data-n="${n}">${n}</li>`).join("") || "<li style='background:#e8f6ef;border-color:#cfe8dc;color:#14664a;cursor:default'>齐了</li>";
+  $("roster").innerHTML = ROSTER.map(n=>`<span class="${got.has(n)?"got":""}">${n}</span>`).join("");
+  $("unknown").textContent = unknown.length ? "不在名单里的：" + unknown.join("、") : "";
+
+  localStorage.setItem("rosterInput", $("input").value);
+}
+
+function toast(msg){
+  const t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(t._h); t._h = setTimeout(()=>t.classList.remove("show"), 1500);
+}
+
+async function copy(text, msg){
+  try { await navigator.clipboard.writeText(text); toast(msg); }
+  catch(e){
+    const ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta);
+    ta.select(); document.execCommand("copy"); ta.remove(); toast(msg);
+  }
+}
+
+$("input").addEventListener("input", render);
+$("input").value = localStorage.getItem("rosterInput") || "";
+$("btnCheck").onclick = render;
+$("btnClear").onclick = ()=>{ $("input").value=""; render(); };
+$("btnSample").onclick = ()=>{
+  $("input").value = "张亦巍\n马高瑞\n范芮颖\n季明轩\n张语函\n史展铨\n田羽涵\n张若齐\n刘晨宇\n魏宇轩\n萧士雄";
+  render();
+};
+$("btnCopy").onclick = ()=>{
+  const missing = ROSTER.filter(n=>!parse($("input").value).includes(n));
+  copy(missing.join("\n"), missing.length ? "已复制 "+missing.length+" 个名字" : "名单已齐");
+};
+$("btnCopyAll").onclick = ()=>{
+  const got = new Set(parse($("input").value));
+  copy(ROSTER.filter(n=>got.has(n)).join("\n"), "已复制已到名单");
+};
+$("missList").addEventListener("click", e=>{
+  const n = e.target.dataset && e.target.dataset.n;
+  if(n) copy(n, "已复制 "+n);
+});
+render();
+</script>
+</body>
+</html>
