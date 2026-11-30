@@ -127,7 +127,7 @@ function splitGlued(name){
 function parse(text){
   const chunks = text.split(/[\n\r\t,，、;；|]+|\s{2,}/)
                      .map(t=>normalize(t))
-                     .filter(t=>t && t.length<=12);
+                     .filter(t=>t && t.length<=120);
   const out = [];
   chunks.forEach(c=>splitGlued(c).forEach(x=>out.push(x)));
   return out;
